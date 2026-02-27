@@ -1,7 +1,6 @@
 import os
 from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain.prompts import PromptTemplate
-from langchain.chains import LLMChain
+from langchain_core.prompts import PromptTemplate
 import pandas as pd
 import json
 from dotenv import load_dotenv
@@ -42,9 +41,13 @@ def get_analysis_workflow(df, table_name):
     """
     
     prompt = PromptTemplate(template=prompt_template, input_variables=["table_name", "info"])
-    chain = LLMChain(llm=llm, prompt=prompt)
+    chain = prompt | llm
     
-    response = chain.run(table_name=table_name, info=json.dumps(info))
+    response = chain.invoke({"table_name": table_name, "info": json.dumps(info)})
+    
+    # Handle response which is now an AIMessage object
+    if hasattr(response, "content"):
+        response = response.content
     
     # Strip markdown code blocks if necessary
     if "```json" in response:
