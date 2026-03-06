@@ -62,3 +62,49 @@ def get_analysis_workflow(df, table_name):
         print(f"Error parsing JSON: {e}")
         return []
 
+def ask_question_about_data(question, df, table_name):
+    """
+    Converts a natural language question into an SQL query.
+    """
+    llm = ChatGoogleGenerativeAI(model="gemini-2.5-flash", temperature=0.1)
+    
+    info = {
+        "columns": df.columns.tolist(),
+        "types": df.dtypes.astype(str).to_dict()
+    }
+    
+    prompt_template = """
+    You are a professional Data Analyst. You have a SQLite table named '{table_name}' with the following schema:
+    {info}
+    
+    The user asked the following question about the data:
+    "{question}"
+    
+    Write a valid SQLite query to answer the user's question.
+    Ensure that you only use the columns available in the schema.
+    
+    Return the response ONLY as a JSON object with the following keys:
+    "sql_query": The SQL query
+    "explanation": A brief explanation of the result or what the query does
+    """
+    
+    prompt = PromptTemplate(template=prompt_template, input_variables=["table_name", "info", "question"])
+    chain = prompt | llm
+    
+    response = chain.invoke({"table_name": table_name, "info": json.dumps(info), "question": question})
+    
+    if hasattr(response, "content"):
+        response = response.content
+        
+    if "```json" in response:
+        response = response.split("```json")[1].split("```")[0].strip()
+    elif "```" in response:
+        response = response.split("```")[1].split("```")[0].strip()
+        
+    try:
+        result = json.loads(response)
+        return result
+    except Exception as e:
+        print(f"Error parsing JSON: {e}")
+        return None
+

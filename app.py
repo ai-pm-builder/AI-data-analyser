@@ -2,7 +2,7 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 from database import ingest_data, get_query_result
-from analyser import get_analysis_workflow
+from analyser import get_analysis_workflow, ask_question_about_data
 import os
 
 # Page Config
@@ -73,6 +73,34 @@ if uploaded_file:
     # Data Preview
     st.subheader("📋 Data Preview")
     st.dataframe(df.head(10), use_container_width=True)
+
+    st.markdown("---")
+    st.subheader("💬 Ask Your Data")
+    user_question = st.text_input("Ask any question about your data (e.g., 'What is the sum of sales in 2023?', 'Top 5 products by revenue')")
+    if st.button("Get Answer"):
+        if not api_key:
+            st.error("Please provide a Gemini API Key in the sidebar.")
+        elif user_question:
+            with st.spinner("Translating question to SQL..."):
+                try:
+                    result = ask_question_about_data(user_question, df, table_name)
+                    if result and 'sql_query' in result:
+                        sql_query = result['sql_query']
+                        st.info(f"**Explanation:** {result.get('explanation', '')}")
+                        
+                        df_result = get_query_result(sql_query)
+                        st.dataframe(df_result, use_container_width=True)
+                        
+                        with st.expander("View Generated SQL"):
+                            st.code(sql_query, language="sql")
+                    else:
+                        st.warning("Could not generate a valid query for your question. Please try rephrasing.")
+                except Exception as e:
+                    st.error(f"Error generating answer: {e}")
+        else:
+            st.warning("Please enter a question.")
+            
+    st.markdown("---")
 
     if st.button("🚀 Run AI Analysis"):
         if not api_key:

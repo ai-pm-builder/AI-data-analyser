@@ -1,5 +1,6 @@
 import pandas as pd
 from sqlalchemy import create_engine
+import re
 import os
 
 def ingest_data(file_path, db_path="local_data.db"):
@@ -17,11 +18,12 @@ def ingest_data(file_path, db_path="local_data.db"):
     else:
         raise ValueError("Unsupported file format. Please upload CSV or Excel.")
 
-    # Clean column names (replace spaces with underscores, remove special chars)
-    df.columns = [c.replace(' ', '_').replace('(', '').replace(')', '').replace('-', '_').lower() for c in df.columns]
+    # Clean column names (replace any non-alphanumeric char with underscore)
+    df.columns = [re.sub(r'[^a-zA-Z0-9_]', '_', c.lower()) for c in df.columns]
     
-    # Simple table name based on filename
-    table_name = os.path.basename(file_path).split('.')[0].replace(' ', '_').lower()
+    # Simple table name based on filename, sanitized for SQL
+    base_name = os.path.basename(file_path).split('.')[0]
+    table_name = re.sub(r'[^a-zA-Z0-9_]', '_', base_name.lower())
     
     # Write to SQL
     df.to_sql(table_name, engine, if_exists='replace', index=False)
